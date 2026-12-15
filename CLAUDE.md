@@ -182,7 +182,7 @@ getAppSettings / saveAppSettings / getCalibration / saveCalibration / clearCalib
 
 - `main.tsx` ruft `navigator.storage.persist()` auf. Ohne Schutz löscht Safari IndexedDB nicht installierter Seiten nach 7 Tagen – vermutliche Ursache „Messungen weg“.
 - `lib/backup.ts`: Export/Import der ganzen DB inkl. Blobs (dexie-export-import). Wiederherstellen ersetzt alle Daten.
-- `lib/projectTransfer.ts`: **ein** Projekt als Datei weitergeben (`type: 'speeky-tester/project'`, `version` 1; Pläne base64). Import legt ein neues Projekt an (neue IDs, Verweise Plan/Lautsprecher/Prüfung/Messung/Mängel umgeschrieben, Name bei Gleichheit „(2)“). Berichte werden nicht mitgegeben. Am Touch-Gerät `navigator.share`, sonst Download. Daten bleiben nur auf den Geräten – Vorgabe: Kundendaten nur auf verwalteten Firmengeräten, kein Server.
+- `lib/projectTransfer.ts`: **ein** Projekt als Datei weitergeben (`type: 'speeky-tester/project'`, `version` 1; Pläne base64). Import legt ein neues Projekt an (neue IDs, Verweise Plan/Lautsprecher/Prüfung/Messung/Mängel umgeschrieben, Name bei Gleichheit „(2)“). Wiedererkennung über `Project.uid` (geräteübergreifend, beim Export nachgetragen; Altdateien: `createdAt` + Name): `findSameProject` → Dialog „aktualisieren“ (`replaceProject`: Inhalt ersetzen, Projekt-ID und Berichte bleiben, Berichte per Prüfungs-`createdAt` umgehängt) oder „Kopie“ (`importProject(file, true)`, neue `uid`). DB-Test mit `fake-indexeddb`. Berichte werden nicht mitgegeben. Am Touch-Gerät `navigator.share`, sonst Download. Daten bleiben nur auf den Geräten – Vorgabe: Kundendaten nur auf verwalteten Firmengeräten, kein Server.
 
 ## Messlogik (`src/audio/analyzer.ts`)
 

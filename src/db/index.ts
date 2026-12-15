@@ -181,6 +181,16 @@ export async function getProject(id: number): Promise<Project | undefined> {
 }
 
 /** Legt ein Projekt mit einer ersten Prüfung an. Gibt die ID der Prüfung zurück. */
+/** Zufällige Kennung (crypto.randomUUID gibt es erst ab iOS 15.4). */
+export function newUid(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export async function createProject(
   name: string,
   site?: string,
@@ -190,6 +200,7 @@ export async function createProject(
     name,
     site: site?.trim() || undefined,
     createdAt: new Date().toISOString(),
+    uid: newUid(),
   })) as number;
   if (copySpeakersFromProjectId != null) {
     await copySpeakersToProject(copySpeakersFromProjectId, projectId);

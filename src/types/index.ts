@@ -13,6 +13,11 @@ export interface Project {
   name: string;
   site?: string;
   createdAt: string;
+  /**
+   * Geräteübergreifende Kennung: bleibt beim Weitergeben als Datei gleich, damit ein
+   * zurückgegebenes Projekt wiedererkannt und aktualisiert werden kann (kein Index).
+   */
+  uid?: string;
   /** Kopfdaten für das Instandhaltungsprotokoll (Equipment-Nr., Adresse, Ansprechpartner …). */
   maintenance?: MaintenanceHeader;
 }

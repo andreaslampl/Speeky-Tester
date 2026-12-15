@@ -67,6 +67,7 @@ npm run preview
 - **Neue Prüfung starten** für die nächste wiederkehrende Prüfung; ältere Prüfungen bleiben mit Messungen und Berichten erhalten
 - Unter **Berichte** liegen alle bisher erstellten Exporte des Projekts
 - **Projekt weitergeben (Datei):** ein Projekt mit Lautsprechern, Plänen, Prüfungen und Messungen als `.json` an einen Kollegen geben (am Handy direkt über Mail/Teams teilen). **Projekt aus Datei importieren** legt es als neues Projekt an – vorhandene Daten bleiben (anders als beim Wiederherstellen der Sicherung). Gespeicherte Berichte werden nicht mitgegeben
+- **Am PC vorbereiten, am Handy messen, zurück an den PC:** Ist dasselbe Projekt schon auf dem Gerät, fragt der Import „**Vorhandenes Projekt aktualisieren**“ oder „**Als Kopie anlegen**“. Aktualisieren ersetzt Lautsprecher, Pläne, Prüfungen und Messungen durch den Stand aus der Datei; gespeicherte Berichte bleiben. Hat die Datei weniger Messungen als das Gerät, warnt die App
 
 ### 2. Lautsprecher & Plan (Tabs „Lautsprecher“ und „Plan“)
 

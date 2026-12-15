@@ -11,7 +11,8 @@ import {
   setActiveSessionId,
 } from '../db';
 import { useSession } from '../hooks/useSession';
-import { useT } from '../i18n';
+import { fmtDateTime, useT } from '../i18n';
+import type { ProjectCounts, ProjectFile } from '../lib/projectTransfer';
 import { downloadBlob, formatDateDmy } from '../lib/download';
 import { downloadBackup } from '../lib/backup';
 import { getStorageInfo } from '../lib/storage';
@@ -38,6 +39,13 @@ export function DashboardPage() {
   const [modal, setModal] = useState<'none' | 'new' | 'edit' | 'switch'>('none');
   const [transferMsg, setTransferMsg] = useState('');
   const [transferBusy, setTransferBusy] = useState(false);
+  const [sameProject, setSameProject] = useState<{
+    data: ProjectFile;
+    targetId: number;
+    name: string;
+    here: ProjectCounts;
+    file: ProjectCounts;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setProjects(await getAllProjects());
@@ -96,7 +104,9 @@ export function DashboardPage() {
     setTransferBusy(true);
     setTransferMsg(t('projects.importing'));
     try {
-      const { importProject, parseProjectFile } = await import('../lib/projectTransfer');
+      const { importProject, parseProjectFile, findSameProject, countProject, countFile } = await import(
+        '../lib/projectTransfer'
+      );
       let data;
       try {
         data = parseProjectFile(await file.text());
@@ -104,10 +114,42 @@ export function DashboardPage() {
         setTransferMsg(t((e as Error).message === 'newer' ? 'projects.importNewer' : 'projects.importInvalid'));
         return;
       }
+      const same = await findSameProject(data);
+      if (same?.id != null) {
+        setSameProject({
+          data,
+          targetId: same.id,
+          name: same.name,
+          here: await countProject(same.id),
+          file: countFile(data),
+        });
+        setTransferMsg('');
+        return;
+      }
       const result = await importProject(data);
       await activateProject(result.projectId);
       await changed();
       setTransferMsg(t('projects.imported', { name: result.name }));
+    } catch (e) {
+      setTransferMsg(`${t('projects.importFailed')}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setTransferBusy(false);
+    }
+  }
+
+  async function resolveSameProject(choice: 'update' | 'copy' | 'cancel') {
+    const pending = sameProject;
+    setSameProject(null);
+    if (!pending || choice === 'cancel') return;
+    setTransferBusy(true);
+    setTransferMsg(t('projects.importing'));
+    try {
+      const { importProject, replaceProject } = await import('../lib/projectTransfer');
+      const result =
+        choice === 'update' ? await replaceProject(pending.data, pending.targetId) : await importProject(pending.data, true);
+      await activateProject(result.projectId);
+      await changed();
+      setTransferMsg(t(choice === 'update' ? 'projects.updated' : 'projects.imported', { name: result.name }));
     } catch (e) {
       setTransferMsg(`${t('projects.importFailed')}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -170,6 +212,31 @@ export function DashboardPage() {
         </div>
         <p className="hint">{transferMsg || t('projects.transferHint')}</p>
       </div>
+
+      {sameProject && (
+        <div className="card warning-card">
+          <h3>{t('projects.sameTitle')}</h3>
+          <p>{t('projects.sameText', { name: sameProject.name, date: fmtDateTime(sameProject.data.exportedAt) })}</p>
+          <p className="hint">
+            {t('projects.sameCounts', {
+              here: t('projects.countsLine', { ...sameProject.here }),
+              file: t('projects.countsLine', { ...sameProject.file }),
+            })}
+          </p>
+          {sameProject.file.measurements < sameProject.here.measurements && <p>{t('projects.sameFewer')}</p>}
+          <button type="button" className="btn btn-primary" onClick={() => void resolveSameProject('update')}>
+            {t('projects.updateButton')}
+          </button>
+          <div className="btn-row">
+            <button type="button" className="btn btn-secondary" onClick={() => void resolveSameProject('copy')}>
+              {t('projects.copyButton')}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => void resolveSameProject('cancel')}>
+              {t('projects.cancelImport')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {!persisted && (
         <div className="card warning-card">
