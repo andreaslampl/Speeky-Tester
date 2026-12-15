@@ -126,13 +126,18 @@ button {
 }
 
 .nav-link {
-  flex: 1;
+  /* Breite nach Inhalt: sechs Punkte passen so auch auf 360-px-Displays. */
+  flex: 1 1 auto;
   text-align: center;
-  padding: 0.5rem 0.25rem;
+  padding: 0.5rem 0.15rem;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .nav-link.active {
@@ -221,7 +226,8 @@ button {
   color: white;
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn.disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -461,4 +467,416 @@ button {
 .result-box.inconclusive {
   background: var(--result-inconclusive-bg);
   border: 1px solid var(--warning);
+}
+
+/* ---------- Projekte / Prüfungen ---------- */
+
+.list-item--active {
+  border-left: 3px solid var(--primary);
+  padding-left: 0.5rem;
+}
+
+.warning-card {
+  border-color: var(--warning);
+  background: var(--badge-inconclusive-bg);
+}
+
+.warning-card h3 {
+  margin-top: 0;
+}
+
+/* ---------- Plan ---------- */
+
+.plan-viewer {
+  margin: 0.75rem 0;
+}
+
+.plan-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.plan-toolbar .btn {
+  width: 2.75rem;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.plan-zoom {
+  min-width: 4rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.plan-scroll {
+  width: 100%;
+  max-height: 70dvh;
+  /* Platz für die Bildlaufleiste immer freihalten: Sonst ändert ihr Ein-/Ausblenden
+     die Breite, der Plan wird neu gezeichnet und flackert endlos. */
+  overflow-x: auto;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #ffffff;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.plan-canvas {
+  position: relative;
+  background: #ffffff;
+}
+
+.plan-canvas img,
+.plan-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.plan-canvas.placing {
+  cursor: crosshair;
+}
+
+.plan-marker {
+  position: absolute;
+  transform: translate(-0.55rem, -0.55rem);
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.plan-marker-dot {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--marker);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  flex: 0 0 auto;
+}
+
+.plan-marker-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 0 0.25rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #111827;
+  border: 1px solid var(--marker);
+}
+
+.plan-marker.selected .plan-marker-dot {
+  box-shadow: 0 0 0 3px var(--primary);
+}
+
+.plan-marker.selected {
+  z-index: 2;
+}
+
+.place-hint {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.block-list {
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.25rem 0.5rem;
+}
+
+.checkbox-row {
+  display: flex !important;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  font-weight: normal !important;
+}
+
+.checkbox-row input {
+  width: auto;
+}
+
+.import-summary p {
+  margin: 0.25rem 0;
+}
+
+/* Gefundene Symbole (Vorschau vor dem Übernehmen) */
+.plan-preview {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px dashed #d81b60;
+  border-radius: 50%;
+  background: rgba(216, 27, 96, 0.12);
+  pointer-events: none;
+}
+
+/* Planausschnitt auf der Messseite */
+.plan-snippet {
+  margin-top: 0.75rem;
+}
+
+.plan-snippet-box {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.plan-snippet-box canvas {
+  display: block;
+}
+
+.plan-marker--small {
+  transform: translate(-0.4rem, -0.4rem);
+}
+
+.plan-marker--small .plan-marker-dot {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* Aktueller Lautsprecher: großer pulsierender Ring */
+.plan-snippet-current {
+  position: absolute;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: -1.2rem 0 0 -1.2rem;
+  border-radius: 50%;
+  border: 4px solid #d81b60;
+  background: rgba(216, 27, 96, 0.15);
+  pointer-events: none;
+  animation: snippet-pulse 1.4s ease-in-out infinite;
+}
+
+.plan-snippet-label {
+  position: absolute;
+  transform: translate(-50%, 1.5rem);
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: #d81b60;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+@keyframes snippet-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-snippet-current {
+    animation: none;
+  }
+}
+
+.measure-location {
+  font-weight: 600;
+  margin: 0.25rem 0;
+}
+
+.result-banner.pass { border-left: 4px solid #219940; }
+.result-banner.fail { border-left: 4px solid #d32f2f; }
+.result-banner.inconclusive { border-left: 4px solid #e68c0d; }
+
+.plan-snippet {
+  margin-bottom: 0.5rem;
+}
+
+.plan-snippet .plan-toolbar {
+  margin-top: 0.5rem;
+}
+
+.plan-toolbar .btn.plan-snippet-open {
+  width: auto;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------- Instandhaltungsprotokoll */
+.mt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 0.75rem;
+}
+
+.mt-check-label {
+  display: block;
+  font-weight: 600;
+  margin: 0.5rem 0 0.25rem;
+}
+
+.mt-checks,
+.mt-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.mt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.mt-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+}
+
+.mt-row,
+.mt-defect {
+  border-top: 1px solid var(--border);
+  padding: 0.6rem 0;
+}
+
+.mt-row-head,
+.mt-defect-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.mt-row-head input {
+  flex: 1;
+}
+
+.mt-defect-head .mt-small-btn {
+  margin-left: auto;
+}
+
+.mt-row-body {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.mt-comment,
+.mt-battery {
+  flex: 1;
+  min-width: 0;
+}
+
+.mt-battery {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mt-battery input {
+  flex: 1;
+  min-width: 0;
+}
+
+.mt-seg {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mt-seg-btn {
+  min-width: 2.6rem;
+  height: 2.6rem;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mt-seg-btn:last-child {
+  border-right: 0;
+}
+
+.mt-seg-J.active {
+  background: #219940;
+  color: #fff;
+}
+
+.mt-seg-N.active {
+  background: #d32f2f;
+  color: #fff;
+}
+
+.mt-seg-NV.active {
+  background: #6b7280;
+  color: #fff;
+}
+
+.mt-defect textarea,
+.mt-hint textarea {
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+
+.mt-defect--overflow {
+  opacity: 0.6;
+}
+
+.mt-hint {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+}
+
+.mt-hint strong {
+  padding-top: 0.5rem;
+}
+
+.mt-hint textarea {
+  flex: 1;
+  margin: 0;
+}
+
+.btn.mt-small-btn {
+  width: auto;
+  height: 2.25rem;
+  min-height: 2.25rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+.mt-message {
+  font-weight: 600;
 }

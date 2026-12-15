@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Kundendaten (Pläne, Protokolle, Projektdateien) nie ins Repo – nur lokal
+/*.pdf
+/*.dxf
+/*.dwg
+/*.json.bak
+*_Projekt_*.json
+*_Sicherung_*.json

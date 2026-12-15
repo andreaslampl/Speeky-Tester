@@ -1,5 +1,6 @@
 import {
   getCalibration,
+  getProject,
   getMeasurementsForSession,
   getSession,
   getSpeakersForSession,
@@ -14,6 +15,7 @@ const APP_VERSION = '1.0.0';
 export async function buildExportData(sessionId: number): Promise<ExportData> {
   const session = await getSession(sessionId);
   if (!session) throw new Error(tGlobal('export.sessionNotFound'));
+  const project = await getProject(session.projectId);
   const [speakers, measurements, calibration] = await Promise.all([
     getSpeakersForSession(sessionId),
     getMeasurementsForSession(sessionId),
@@ -43,8 +45,10 @@ export async function buildExportData(sessionId: number): Promise<ExportData> {
     };
   });
   return {
+    projectId: session.projectId,
+    projectName: project?.name ?? session.name,
     sessionName: session.name,
-    sessionSite: session.site,
+    sessionSite: project?.site ?? session.site,
     exportDate: new Date().toLocaleString(localeFor()),
     totalSpeakers: speakers.length,
     passCount: measurements.filter((m) => m.status === 'pass').length,

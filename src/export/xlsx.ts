@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx';
 import { tGlobal } from '../i18n';
 import type { ExportData } from '../types';
 
-export function downloadXlsx(data: ExportData, filename: string): void {
+export function buildXlsx(data: ExportData): Blob {
   const wb = XLSX.utils.book_new();
 
   const header = [
@@ -40,7 +40,8 @@ export function downloadXlsx(data: ExportData, filename: string): void {
   ]);
 
   const meta = [
-    [tGlobal('doc.project'), data.sessionName],
+    [tGlobal('doc.project'), data.projectName],
+    [tGlobal('doc.inspection'), data.sessionName],
     ...(data.sessionSite ? [[tGlobal('doc.site'), data.sessionSite]] : []),
     [tGlobal('doc.exportDate'), data.exportDate],
     [tGlobal('doc.totalSpeakers'), data.totalSpeakers],
@@ -57,5 +58,8 @@ export function downloadXlsx(data: ExportData, filename: string): void {
 
   const ws = XLSX.utils.aoa_to_sheet(meta);
   XLSX.utils.book_append_sheet(wb, ws, tGlobal('export.filenameSuffix'));
-  XLSX.writeFile(wb, filename);
+  const buffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  return new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
 }

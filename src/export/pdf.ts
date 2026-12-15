@@ -3,13 +3,14 @@ import autoTable from 'jspdf-autotable';
 import { localeFor, tGlobal } from '../i18n';
 import type { ExportData } from '../types';
 
-export function downloadPdf(data: ExportData, filename: string): void {
+export function buildPdf(data: ExportData): Blob {
   const doc = new jsPDF({ orientation: 'landscape' });
   doc.setFontSize(16);
   doc.text(tGlobal('doc.reportTitle'), 14, 16);
   doc.setFontSize(10);
-  doc.text(`${tGlobal('doc.project')}: ${data.sessionName}`, 14, 24);
-  let metaY = 30;
+  doc.text(`${tGlobal('doc.project')}: ${data.projectName}`, 14, 24);
+  doc.text(`${tGlobal('doc.inspection')}: ${data.sessionName}`, 14, 30);
+  let metaY = 36;
   if (data.sessionSite) {
     doc.text(`${tGlobal('doc.site')}: ${data.sessionSite}`, 14, metaY);
     metaY += 6;
@@ -69,5 +70,5 @@ export function downloadPdf(data: ExportData, filename: string): void {
   doc.setFontSize(8);
   doc.text(`${tGlobal('doc.device')}: ${data.deviceInfo}`, 14, finalY + 8);
   doc.text(`${tGlobal('doc.appVersion')}: ${data.appVersion}`, 14, finalY + 14);
-  doc.save(filename);
+  return doc.output('blob');
 }

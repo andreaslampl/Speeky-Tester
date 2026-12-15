@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   addMeasurement,
   getCalibration,
   getMeasurementsForSession,
+  getPlansForProject,
   getSpeakersForSession,
 } from '../db';
 import {
@@ -11,25 +12,38 @@ import {
   AudioAnalyzer,
   formatFrequencyBand,
   getDeviceInfo,
+  isAbortError,
+  isMicAccessError,
 } from '../audio/analyzer';
 import { useSession } from '../hooks/useSession';
 import { localeFor, useT } from '../i18n';
 import { NumericInput } from '../components/NumericInput';
-import type { LiveFrame, MeasurementResult, Speaker } from '../types';
+import { PlanSnippet } from '../components/PlanSnippet';
+import { nextSpeaker } from '../lib/nextSpeaker';
+import { markerStateFor } from '../plans/exportPlan';
+import type { LiveFrame, Measurement, MeasurementResult, Plan, Speaker } from '../types';
 
 type Phase = 'select' | 'countdown' | 'measuring' | 'result';
 type MeasureMode = 'list' | 'adhoc';
 
 export function MeasurePage() {
   const { t } = useT();
-  const { session } = useSession();
+  const { session, project } = useSession();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  /** Vom Plan aus gestartet → nach dem Speichern zurück zum Plan. */
+  const fromPlan = searchParams.get('from') === 'plan';
   const analyzerRef = useRef<AudioAnalyzer | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  /** Sitzung, deren Standardparameter zuletzt übernommen wurden. */
+  const paramsSessionRef = useRef<number | null>(null);
   const [mode, setMode] = useState<MeasureMode>(
     searchParams.get('mode') === 'adhoc' ? 'adhoc' : 'list',
   );
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [testedIds, setTestedIds] = useState<Set<number>>(new Set());
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adhocLabel, setAdhocLabel] = useState('');
   const [adhocLocation, setAdhocLocation] = useState('');
@@ -45,11 +59,14 @@ export function MeasurePage() {
 
   const load = useCallback(async () => {
     if (!session?.id) return;
-    const [allSpeakers, measurements] = await Promise.all([
+    const [allSpeakers, measurements, allPlans] = await Promise.all([
       getSpeakersForSession(session.id),
       getMeasurementsForSession(session.id),
+      getPlansForProject(session.projectId),
     ]);
     setSpeakers(allSpeakers);
+    setMeasurements(measurements);
+    setPlans(allPlans);
     setTestedIds(
       new Set(
         measurements
@@ -57,16 +74,22 @@ export function MeasurePage() {
           .map((m) => m.speakerId!),
       ),
     );
-    setFrequency(session.settings.defaultFrequency);
-    setFrequencyTolerance(session.settings.frequencyToleranceHz);
-    setDuration(session.settings.defaultDurationMs);
-    if (allSpeakers.length > 0 && selectedId == null) {
+    // Standardparameter nur beim ersten Laden einer Sitzung übernehmen,
+    // damit eigene Eingaben nicht bei jedem Neuladen verloren gehen.
+    if (paramsSessionRef.current !== session.id) {
+      paramsSessionRef.current = session.id;
+      setFrequency(session.settings.defaultFrequency);
+      setFrequencyTolerance(session.settings.frequencyToleranceHz);
+      setDuration(session.settings.defaultDurationMs);
+    }
+    setSelectedId((prev) => {
+      if (prev != null && allSpeakers.some((s) => s.id === prev)) return prev;
       const next = allSpeakers.find(
         (s) => !measurements.some((m) => m.speakerId === s.id),
       );
-      setSelectedId(next?.id ?? allSpeakers[0].id ?? null);
-    }
-  }, [session, selectedId]);
+      return next?.id ?? allSpeakers[0]?.id ?? null;
+    });
+  }, [session]);
 
   useEffect(() => {
     void load();
@@ -76,10 +99,16 @@ export function MeasurePage() {
     if (searchParams.get('mode') === 'adhoc') {
       setMode('adhoc');
     }
+    const speakerParam = Number(searchParams.get('speaker'));
+    if (speakerParam) {
+      setMode('list');
+      setSelectedId(speakerParam);
+    }
   }, [searchParams]);
 
   useEffect(() => {
     return () => {
+      abortRef.current?.abort();
       analyzerRef.current?.stop();
     };
   }, []);
@@ -92,17 +121,28 @@ export function MeasurePage() {
   async function startCountdown() {
     setError('');
     if (!canMeasure) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setPhase('countdown');
     setCountdown(3);
     for (let i = 3; i > 0; i--) {
       setCountdown(i);
       await new Promise((r) => setTimeout(r, 1000));
+      if (controller.signal.aborted) return;
     }
-    await runMeasurement();
+    await runMeasurement(controller.signal);
   }
 
-  async function runMeasurement() {
-    if (!session?.id || !canMeasure) return;
+  function cancelMeasurement() {
+    abortRef.current?.abort();
+    analyzerRef.current?.stop();
+    setLive(null);
+    setPhase('select');
+  }
+
+  async function runMeasurement(signal: AbortSignal) {
+    if (!session?.id || !canMeasure || signal.aborted) return;
     setPhase('measuring');
     setLive(null);
     setResult(null);
@@ -117,12 +157,16 @@ export function MeasurePage() {
         session.settings.passSnrThreshold,
         frequencyTolerance,
         setLive,
+        signal,
       );
       const levelDbSpl = applySplCalibration(measurement.levelDbfs, calibration);
       setResult({ ...measurement, levelDbSpl });
       setPhase('result');
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('measure.micError'));
+      if (isAbortError(e)) return;
+      setError(
+        isMicAccessError(e) || !(e instanceof Error) ? t('measure.micError') : e.message,
+      );
       setPhase('select');
     }
   }
@@ -169,8 +213,13 @@ export function MeasurePage() {
         ...base,
         speakerId: selectedId!,
       });
-      const idx = speakers.findIndex((s) => s.id === selectedId);
-      const next = speakers.slice(idx + 1).find((s) => !testedIds.has(s.id!));
+      // Nächsten ungeprüften Lautsprecher wählen – am Plan der nächstgelegene.
+      const measuredId = selectedId!;
+      const next = nextSpeaker(speakers, measuredId, new Set(testedIds).add(measuredId));
+      if (fromPlan) {
+        navigate(`/plan?speaker=${next?.id ?? measuredId}&measured=${measuredId}`);
+        return;
+      }
       if (next?.id) setSelectedId(next.id);
     }
 
@@ -184,6 +233,42 @@ export function MeasurePage() {
     return <p>{t('common.loadingSession')}</p>;
   }
 
+  // Planausschnitt um den gewählten Lautsprecher (falls er auf einem Plan sitzt).
+  const position = selected?.position;
+  const snippetPlan = position ? plans.find((p) => p.id === position.planId) : undefined;
+  const snippet =
+    selected && position && snippetPlan ? (
+      <PlanSnippet
+        plan={snippetPlan}
+        page={position.page}
+        current={{
+          id: selected.id!,
+          x: position.x,
+          y: position.y,
+          label: selected.name,
+          ...markerStateFor(selected, measurements),
+        }}
+        others={speakers
+          .filter(
+            (s) =>
+              s.id !== selected.id &&
+              s.position?.planId === position.planId &&
+              s.position.page === position.page,
+          )
+          .map((s) => ({
+            id: s.id!,
+            x: s.position!.x,
+            y: s.position!.y,
+            label: s.name,
+            ...markerStateFor(s, measurements),
+          }))}
+        onOpenPlan={() => navigate(`/plan?speaker=${selected.id}`)}
+        onSelect={(id) => {
+          if (phase === 'select' || phase === 'result') setSelectedId(id);
+        }}
+      />
+    ) : null;
+
   return (
     <>
       {error && (
@@ -193,14 +278,9 @@ export function MeasurePage() {
       )}
 
       <div className="card">
-        <h2>{t('measure.activeSession')}</h2>
-        <p>
-          <strong>{session.name}</strong>
+        <p className="hint">
+          {t('measure.activeSession')}: <strong>{project?.name}</strong> · {session.name}
         </p>
-        {session.site && <p className="hint">{session.site}</p>}
-      </div>
-
-      <div className="card">
         <h2>{t('measure.mode')}</h2>
         <div className="btn-row">
           <button
@@ -259,13 +339,19 @@ export function MeasurePage() {
                 </select>
               </div>
               {selected && (
-                <p className="hint">
-                  {selected.note || t('measure.noNote')} ·{' '}
-                  {t('measure.progress', {
-                    tested: testedIds.size,
-                    total: speakers.length,
-                  })}
-                </p>
+                <>
+                  {selected.location && (
+                    <p className="measure-location">{selected.location}</p>
+                  )}
+                  <p className="hint">
+                    {selected.note || t('measure.noNote')} ·{' '}
+                    {t('measure.progress', {
+                      tested: testedIds.size,
+                      total: speakers.length,
+                    })}
+                  </p>
+                  {snippet}
+                </>
               )}
             </>
           )}
@@ -357,6 +443,18 @@ export function MeasurePage() {
         <div className="card">
           <p style={{ textAlign: 'center' }}>{t('measure.startToneNow')}</p>
           <div className="countdown">{countdown}</div>
+          <button type="button" className="btn btn-secondary" onClick={cancelMeasurement}>
+            {t('common.cancel')}
+          </button>
+        </div>
+      )}
+
+      {phase === 'measuring' && !live && (
+        <div className="card">
+          <h2>{t('measure.running')}</h2>
+          <button type="button" className="btn btn-secondary" onClick={cancelMeasurement}>
+            {t('common.cancel')}
+          </button>
         </div>
       )}
 
@@ -386,6 +484,9 @@ export function MeasurePage() {
               <strong>{live.detected ? t('common.yes') : t('common.no')}</strong>
             </div>
           </div>
+          <button type="button" className="btn btn-secondary" onClick={cancelMeasurement}>
+            {t('common.cancel')}
+          </button>
         </div>
       )}
 

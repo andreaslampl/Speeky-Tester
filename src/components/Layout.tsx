@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 const navItems = [
   { to: '/', key: 'nav.home', end: true },
   { to: '/speakers', key: 'nav.speakers' },
+  { to: '/plan', key: 'nav.plan' },
   { to: '/measure', key: 'nav.measure' },
   { to: '/protocol', key: 'nav.protocol' },
   { to: '/settings', key: 'nav.settings' },

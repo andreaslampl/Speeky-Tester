@@ -63,7 +63,7 @@ export interface ColumnMapping {
   note?: string;
 }
 
-export type ParsedSpeaker = Omit<Speaker, 'id' | 'sessionId'>;
+export type ParsedSpeaker = Omit<Speaker, 'id' | 'sessionId' | 'projectId' | 'position'>;
 
 export function mapRowsToSpeakers(
   rows: ParsedRow[],

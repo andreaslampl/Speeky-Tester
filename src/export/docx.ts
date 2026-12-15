@@ -18,7 +18,7 @@ function cell(text: string): TableCell {
   });
 }
 
-export async function downloadDocx(data: ExportData, filename: string): Promise<void> {
+export async function buildDocx(data: ExportData): Promise<Blob> {
   const headerRow = new TableRow({
     children: [
       tGlobal('doc.col.name'),
@@ -65,7 +65,10 @@ export async function downloadDocx(data: ExportData, filename: string): Promise<
             heading: HeadingLevel.HEADING_1,
           }),
           new Paragraph({
-            children: [new TextRun(`${tGlobal('doc.project')}: ${data.sessionName}`)],
+            children: [new TextRun(`${tGlobal('doc.project')}: ${data.projectName}`)],
+          }),
+          new Paragraph({
+            children: [new TextRun(`${tGlobal('doc.inspection')}: ${data.sessionName}`)],
           }),
           ...(data.sessionSite
             ? [
@@ -112,11 +115,5 @@ export async function downloadDocx(data: ExportData, filename: string): Promise<
     ],
   });
 
-  const blob = await Packer.toBlob(doc);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  return Packer.toBlob(doc);
 }

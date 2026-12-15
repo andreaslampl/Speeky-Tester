@@ -1,9 +1,13 @@
 import { tGlobal } from '../i18n';
 import type { ExportData } from '../types';
 
-function escapeCsv(value: string | number | boolean | undefined): string {
-  const str = value === undefined ? '' : String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+export function escapeCsv(value: string | number | boolean | undefined): string {
+  let str = value === undefined ? '' : String(value);
+  // Schutz vor Formel-Ausführung beim Öffnen in Excel (=, +, @, Tab, CR).
+  if (typeof value === 'string' && /^[=+@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[;,"\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -11,7 +15,8 @@ function escapeCsv(value: string | number | boolean | undefined): string {
 
 export function buildCsv(data: ExportData): string {
   const lines: string[] = [
-    `${tGlobal('doc.project')};${escapeCsv(data.sessionName)}`,
+    `${tGlobal('doc.project')};${escapeCsv(data.projectName)}`,
+    `${tGlobal('doc.inspection')};${escapeCsv(data.sessionName)}`,
     ...(data.sessionSite
       ? [`${tGlobal('doc.site')};${escapeCsv(data.sessionSite)}`]
       : []),
@@ -64,13 +69,6 @@ export function buildCsv(data: ExportData): string {
   return lines.join('\n');
 }
 
-export function downloadCsv(data: ExportData, filename: string): void {
-  const content = '\uFEFF' + buildCsv(data);
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+export function buildCsvBlob(data: ExportData): Blob {
+  return new Blob(['\uFEFF' + buildCsv(data)], { type: 'text/csv;charset=utf-8' });
 }

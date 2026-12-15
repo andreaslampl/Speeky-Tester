@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addSpeaker, getSpeakersForSession } from '../db';
+import { addSpeaker, getSpeakersForProject } from '../db';
 import { useT } from '../i18n';
 import {
   downloadDemoCsv,
@@ -13,12 +13,12 @@ import {
 } from '../import/csvXls';
 
 interface Props {
-  sessionId: number;
+  projectId: number;
   onClose: () => void;
   onImported: () => void;
 }
 
-export function ImportModal({ sessionId, onClose, onImported }: Props) {
+export function ImportModal({ projectId, onClose, onImported }: Props) {
   const { t } = useT();
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping | null>(null);
@@ -32,7 +32,7 @@ export function ImportModal({ sessionId, onClose, onImported }: Props) {
       const data = await parseImportFile(file);
       setPreview(data);
       setMapping(guessColumnMapping(data.headers));
-      const existing = await getSpeakersForSession(sessionId);
+      const existing = await getSpeakersForProject(projectId);
       const speakers = mapRowsToSpeakers(data.rows, guessColumnMapping(data.headers));
       setWarnings(findDuplicateWarnings(existing, speakers));
     } catch (e) {
@@ -46,7 +46,7 @@ export function ImportModal({ sessionId, onClose, onImported }: Props) {
     try {
       const speakers = mapRowsToSpeakers(preview.rows, mapping);
       for (const s of speakers) {
-        await addSpeaker({ ...s, sessionId });
+        await addSpeaker({ ...s, projectId });
       }
       onImported();
     } catch (e) {

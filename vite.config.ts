@@ -2,10 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const base = process.env.BASE_PATH ?? '/Speeky-Tester/';
-
-export default defineConfig({
-  base,
+// GitHub Pages: /Speeky-Tester/ (Default, per BASE_PATH überschreibbar).
+// Native App (Capacitor, `--mode native`): Assets liegen im Root.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'native' ? '/' : (process.env.BASE_PATH ?? '/Speeky-Tester/'),
   server: {
     host: true,
     port: 5173,
@@ -29,7 +29,8 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         lang: 'de',
-        start_url: '/',
+        // start_url/scope bewusst weggelassen: vite-plugin-pwa nimmt dann die
+        // Build-Base (/Speeky-Tester/ bzw. / für die native App).
         icons: [
           {
             src: 'icons.svg',
@@ -40,9 +41,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,ico,png,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,ico,png,woff2}'],
+        // pdf.js-Worker und Export-Bibliotheken sind groß, sollen aber offline verfügbar sein.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
       },
     }),
   ],
-});
+}));

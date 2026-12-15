@@ -5,6 +5,7 @@ import {
   getSpeakersForSession,
   updateMeasurement,
 } from '../db';
+import { Link } from 'react-router-dom';
 import { ExportSection } from '../components/ExportSection';
 import { useSession } from '../hooks/useSession';
 import { fmtDateTime, useT } from '../i18n';
@@ -19,7 +20,7 @@ const badgeClass: Record<MeasurementStatus, string> = {
 
 export function ProtocolPage() {
   const { t } = useT();
-  const { session } = useSession();
+  const { session, project } = useSession();
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -61,7 +62,7 @@ export function ProtocolPage() {
     <>
       <div className="card">
         <h2>{t('protocol.title', { name: session.name })}</h2>
-        {session.site && <p className="hint">{session.site}</p>}
+        {project && <p className="hint">{project.name}</p>}
         {measurements.length === 0 ? (
           <div className="empty-state">{t('protocol.empty')}</div>
         ) : (
@@ -132,6 +133,14 @@ export function ProtocolPage() {
             );
           })
         )}
+      </div>
+
+      <div className="card">
+        <h2>{t('maintenance.title')}</h2>
+        <p className="hint">{t('maintenance.openHint')}</p>
+        <Link to="/maintenance" className="btn btn-primary">
+          {t('maintenance.open')}
+        </Link>
       </div>
 
       <ExportSection />

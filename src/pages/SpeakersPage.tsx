@@ -1,25 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   addSpeaker,
   deleteSpeaker,
-  getAllSessions,
-  getSpeakersForSession,
+  getSpeakersForProject,
   updateSpeaker,
 } from '../db';
 import { useSession } from '../hooks/useSession';
 import { useT } from '../i18n';
-import type { Speaker, TestSession } from '../types';
-import { CreateSessionModal } from '../components/CreateSessionModal';
+import type { Speaker } from '../types';
 import { ImportModal } from '../components/ImportModal';
-import { SessionSwitchModal } from '../components/SessionSwitchModal';
 
 export function SpeakersPage() {
   const { t } = useT();
-  const { session, refresh } = useSession();
-  const [sessions, setSessions] = useState<TestSession[]>([]);
+  const { project } = useSession();
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
-  const [showCreateSession, setShowCreateSession] = useState(false);
-  const [showSwitchSession, setShowSwitchSession] = useState(false);
+  const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [editing, setEditing] = useState<Speaker | null>(null);
@@ -28,14 +24,8 @@ export function SpeakersPage() {
   const [note, setNote] = useState('');
 
   const load = useCallback(async () => {
-    const allSessions = await getAllSessions();
-    setSessions(allSessions);
-    if (session?.id) {
-      setSpeakers(await getSpeakersForSession(session.id));
-    } else {
-      setSpeakers([]);
-    }
-  }, [session?.id]);
+    setSpeakers(project?.id ? await getSpeakersForProject(project.id) : []);
+  }, [project?.id]);
 
   useEffect(() => {
     void load();
@@ -58,7 +48,7 @@ export function SpeakersPage() {
   }
 
   async function handleSave() {
-    if (!name.trim() || !session?.id) return;
+    if (!name.trim() || !project?.id) return;
     if (editing?.id) {
       await updateSpeaker({
         ...editing,
@@ -68,7 +58,7 @@ export function SpeakersPage() {
       });
     } else {
       await addSpeaker({
-        sessionId: session.id,
+        projectId: project.id,
         name: name.trim(),
         location: location.trim(),
         note: note.trim() || undefined,
@@ -80,7 +70,7 @@ export function SpeakersPage() {
   }
 
   async function handleCopy(speaker: Speaker) {
-    if (!session?.id) return;
+    if (!project?.id) return;
     const suffix = t('speakers.copySuffix');
     const re = new RegExp(`\\s*\\(${suffix}(?:\\s*\\d+)?\\)\\s*$`);
     const baseName = speaker.name.replace(re, '');
@@ -94,7 +84,7 @@ export function SpeakersPage() {
       copyName = `${baseName} (${suffix} ${i})`;
     }
     await addSpeaker({
-      sessionId: session.id,
+      projectId: project.id,
       name: copyName,
       location: speaker.location,
       note: speaker.note,
@@ -109,34 +99,19 @@ export function SpeakersPage() {
     await load();
   }
 
-  async function handleSessionChanged() {
-    await refresh();
-    await load();
-  }
+  if (!project) return <p>{t('common.loadingSession')}</p>;
 
-  if (!session) return <p>{t('common.loadingSession')}</p>;
+  const q = query.trim().toLowerCase();
+  const visible = speakers.filter(
+    (s) => !q || s.name.toLowerCase().includes(q) || s.location.toLowerCase().includes(q),
+  );
 
   return (
     <>
       <div className="card">
-        <h2>{session.name}</h2>
-        {session.site && <p className="hint">{session.site}</p>}
-        <div className="btn-row">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setShowCreateSession(true)}
-          >
-            {t('sessions.newButton')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setShowSwitchSession(true)}
-          >
-            {t('sessions.switchButton')}
-          </button>
-        </div>
+        <h2>{project.name}</h2>
+        {project.site && <p className="hint">{project.site}</p>}
+        <p className="hint">{t('speakers.projectHint')}</p>
       </div>
 
       <div className="btn-row">
@@ -158,6 +133,9 @@ export function SpeakersPage() {
           {t('speakers.import')}
         </button>
       </div>
+      <Link to="/plan" className="btn btn-secondary">
+        {t('speakers.fromPlan')}
+      </Link>
 
       {showForm && (
         <div className="card">
@@ -190,13 +168,29 @@ export function SpeakersPage() {
 
       <div className="card">
         <h2>{t('speakers.list', { count: speakers.length })}</h2>
+        {speakers.length > 8 && (
+          <div className="form-group">
+            <input
+              placeholder={t('speakers.search')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+        )}
         {speakers.length === 0 ? (
           <div className="empty-state">{t('speakers.empty')}</div>
         ) : (
-          speakers.map((s) => (
+          visible.map((s) => (
             <div key={s.id} className="list-item">
               <div className="list-item-info">
-                <strong>{s.name}</strong>
+                <strong>
+                  {s.name}
+                  {s.position && (
+                    <span className="badge badge-pending" style={{ marginLeft: '0.4rem' }}>
+                      {t('speakers.onPlan')}
+                    </span>
+                  )}
+                </strong>
                 <small>{s.location}</small>
                 {s.note && <small>{s.note}</small>}
               </div>
@@ -232,26 +226,9 @@ export function SpeakersPage() {
         )}
       </div>
 
-      {showCreateSession && (
-        <CreateSessionModal
-          sessions={sessions}
-          onClose={() => setShowCreateSession(false)}
-          onCreated={() => void handleSessionChanged()}
-        />
-      )}
-
-      {showSwitchSession && (
-        <SessionSwitchModal
-          sessions={sessions}
-          activeSessionId={session.id}
-          onClose={() => setShowSwitchSession(false)}
-          onChanged={() => void handleSessionChanged()}
-        />
-      )}
-
       {showImport && (
         <ImportModal
-          sessionId={session.id!}
+          projectId={project.id!}
           onClose={() => setShowImport(false)}
           onImported={() => {
             setShowImport(false);

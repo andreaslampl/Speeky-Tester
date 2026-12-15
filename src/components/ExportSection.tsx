@@ -1,30 +1,37 @@
-import { useState } from 'react';
-import { buildExportData } from '../export/buildExportData';
-import { downloadCsv } from '../export/csv';
-import { downloadDocx } from '../export/docx';
-import { downloadPdf } from '../export/pdf';
-import { downloadXlsx } from '../export/xlsx';
+import { useEffect, useState } from 'react';
+import { getPlansForProject } from '../db';
 import { useSession } from '../hooks/useSession';
 import { useT } from '../i18n';
+import { createTableReport, type TableReportKind } from '../lib/reports';
+import { createPlanReport } from '../plans/exportPlan';
+import type { Plan } from '../types';
+import { ReportsList } from './ReportsList';
+
+const TABLE_KINDS: Array<{ kind: TableReportKind; key: string; busyKey: string }> = [
+  { kind: 'pdf', key: 'export.asPdf', busyKey: 'export.creatingPdf' },
+  { kind: 'docx', key: 'export.asWord', busyKey: 'export.creatingWord' },
+  { kind: 'xlsx', key: 'export.asExcel', busyKey: 'export.creatingExcel' },
+  { kind: 'csv', key: 'export.asCsv', busyKey: 'export.creatingCsv' },
+];
 
 export function ExportSection() {
   const { t } = useT();
-  const { session } = useSession();
+  const { session, project } = useSession();
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState('');
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
-  async function handleExport(type: 'pdf' | 'docx' | 'csv' | 'xlsx') {
-    if (!session?.id) return;
+  useEffect(() => {
+    if (project?.id) void getPlansForProject(project.id).then(setPlans);
+  }, [project?.id]);
+
+  async function run(key: string, task: () => Promise<unknown>) {
     setError('');
-    setLoading(type);
+    setLoading(key);
     try {
-      const data = await buildExportData(session.id);
-      const suffix = t('export.filenameSuffix');
-      const base = session.name.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, '_');
-      if (type === 'pdf') downloadPdf(data, `${base}_${suffix}.pdf`);
-      if (type === 'csv') downloadCsv(data, `${base}_${suffix}.csv`);
-      if (type === 'xlsx') downloadXlsx(data, `${base}_${suffix}.xlsx`);
-      if (type === 'docx') await downloadDocx(data, `${base}_${suffix}.docx`);
+      await task();
+      setReloadKey((k) => k + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('export.failed'));
     } finally {
@@ -32,45 +39,44 @@ export function ExportSection() {
     }
   }
 
-  if (!session) return null;
+  if (!session?.id || !project?.id) return null;
+  const sessionId = session.id;
 
   return (
-    <div className="card">
-      <h2>{t('protocol.exportHeading')}</h2>
-      <p className="hint">{t('export.hint')}</p>
-      {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
-      <button
-        type="button"
-        className="btn btn-primary"
-        disabled={!!loading}
-        onClick={() => void handleExport('pdf')}
-      >
-        {loading === 'pdf' ? t('export.creatingPdf') : t('export.asPdf')}
-      </button>
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={!!loading}
-        onClick={() => void handleExport('docx')}
-      >
-        {loading === 'docx' ? t('export.creatingWord') : t('export.asWord')}
-      </button>
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={!!loading}
-        onClick={() => void handleExport('xlsx')}
-      >
-        {loading === 'xlsx' ? t('export.creatingExcel') : t('export.asExcel')}
-      </button>
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={!!loading}
-        onClick={() => void handleExport('csv')}
-      >
-        {loading === 'csv' ? t('export.creatingCsv') : t('export.asCsv')}
-      </button>
-    </div>
+    <>
+      <div className="card">
+        <h2>{t('protocol.exportHeading')}</h2>
+        <p className="hint">{t('export.hint')}</p>
+        {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+        {TABLE_KINDS.map(({ kind, key, busyKey }, i) => (
+          <button
+            key={kind}
+            type="button"
+            className={`btn ${i === 0 ? 'btn-primary' : 'btn-secondary'}`}
+            disabled={!!loading}
+            onClick={() => void run(kind, () => createTableReport(kind, sessionId))}
+          >
+            {loading === kind ? t(busyKey) : t(key)}
+          </button>
+        ))}
+        {plans.map((plan) => (
+          <button
+            key={plan.id}
+            type="button"
+            className="btn btn-secondary"
+            disabled={!!loading}
+            onClick={() =>
+              void run(`plan-${plan.id}`, () => createPlanReport(plan, sessionId))
+            }
+          >
+            {loading === `plan-${plan.id}` ? t('plan.exporting') : t('export.asPlan', { name: plan.name })}
+          </button>
+        ))}
+      </div>
+      <div className="card">
+        <h2>{t('reports.sessionHeading')}</h2>
+        <ReportsList projectId={project.id} sessionId={sessionId} reloadKey={reloadKey} />
+      </div>
+    </>
   );
 }
